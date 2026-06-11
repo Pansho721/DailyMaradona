@@ -5,6 +5,7 @@ export function useTrivia(userId) {
   const [question, setQuestion] = useState(null)
   const [answered, setAnswered] = useState(false)
   const [result, setResult] = useState(null)
+  const [correctOption, setCorrectOption] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -22,7 +23,7 @@ export function useTrivia(userId) {
         .from('questions')
         .select('id, question_text, options, category, difficulty')
         .eq('scheduled_date', today)
-        .single()
+        .maybeSingle()
 
       if (qErr) throw qErr
       setQuestion(question)
@@ -48,19 +49,35 @@ export function useTrivia(userId) {
   }
 
   async function submitAnswer(selectedOption) {
-    if (!userId || answered || !question) return
+    if (answered || !question) return
 
-    const { data, error } = await supabase
-      .from('answers')
-      .insert({ user_id: userId, question_id: question.id, selected_option: selectedOption })
-      .select('selected_option, is_correct')
+    // Fetch correct answer after user has committed — safe at this point
+    const { data: q } = await supabase
+      .from('questions')
+      .select('correct_option')
+      .eq('id', question.id)
       .single()
 
-    if (!error && data) {
+    const correct = q?.correct_option
+    setCorrectOption(correct)
+
+    if (userId) {
+      const { data, error } = await supabase
+        .from('answers')
+        .insert({ user_id: userId, question_id: question.id, selected_option: selectedOption })
+        .select('selected_option, is_correct')
+        .single()
+
+      if (!error && data) {
+        setAnswered(true)
+        setResult(data)
+      }
+    } else {
+      // Anonymous: compute result locally, nothing saved to DB
       setAnswered(true)
-      setResult(data)
+      setResult({ selected_option: selectedOption, is_correct: selectedOption === correct })
     }
   }
 
-  return { question, answered, result, loading, error, submitAnswer }
+  return { question, answered, result, correctOption, loading, error, submitAnswer }
 }

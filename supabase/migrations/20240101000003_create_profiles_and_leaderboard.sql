@@ -13,6 +13,8 @@ create policy "Profiles are publicly readable"
 create policy "Users update their own profile"
   on public.profiles for update using (auth.uid() = user_id);
 
+grant select on public.profiles to anon, authenticated;
+
 -- Auto-create a profile row on new user signup
 create or replace function public.handle_new_user()
 returns trigger
@@ -34,9 +36,8 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- Leaderboard view (publicly readable — no sensitive data exposed)
-create view public.leaderboard
-with (security_invoker = true)
-as
+-- No security_invoker: runs as view owner, bypasses RLS to aggregate all answers
+create view public.leaderboard as
 select
   a.user_id,
   coalesce(p.display_name, 'Anónimo')                               as display_name,
@@ -49,3 +50,5 @@ select
 from public.answers a
 left join public.profiles p on p.user_id = a.user_id
 group by a.user_id, p.display_name;
+
+grant select on public.leaderboard to anon, authenticated;

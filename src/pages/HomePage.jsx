@@ -6,7 +6,7 @@ import AnswerFeedback from '../components/AnswerFeedback'
 
 export default function HomePage() {
   const { user } = useAuth()
-  const { question, answered, result, loading, error, submitAnswer } = useTrivia(user?.id)
+  const { question, answered, result, correctOption, loading, error, submitAnswer } = useTrivia(user?.id)
 
   if (loading) {
     return (
@@ -57,7 +57,7 @@ export default function HomePage() {
 
       <TriviaCard question={question} onAnswer={submitAnswer} answered={answered} />
 
-      {answered && <AnswerFeedback result={result} correctOption={question.correct_option} />}
+      {answered && <AnswerFeedback result={result} correctOption={correctOption} />}
     </div>
   )
 }
